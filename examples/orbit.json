@@ -1,0 +1,13 @@
+{
+  "brand": "ORBIT",
+  "format": "vertical",
+  "quality": "draft",
+  "fps": 24,
+  "accent": "#ff750a",
+  "effects": true,
+  "shots": [
+    {"kind": "macro", "text": "A cold drop of sunshine.", "seconds": 2.5},
+    {"kind": "orbit", "text": "Bright citrus. Fine bubbles.", "seconds": 3.5},
+    {"kind": "hero", "text": "ORBIT. Sparkling yuzu.", "seconds": 4}
+  ]
+}

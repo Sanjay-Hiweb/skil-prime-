@@ -1,0 +1,11 @@
+{
+  "brand": "SIGNAL",
+  "format": "wide",
+  "quality": "draft",
+  "accent": "#6CFFBF",
+  "shots": [
+    {"kind":"type","text":"One change. Four weeks.","seconds":2},
+    {"kind":"chart","text":"Hours saved each week","values":[2,4,7,9],"seconds":3},
+    {"kind":"type","text":"22 hours back.","seconds":2}
+  ]
+}

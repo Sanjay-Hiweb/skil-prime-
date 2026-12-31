@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "reelweave": {
+      "command": "python",
+      "args": ["${PLUGIN_ROOT}/launch.py"],
+      "cwd": "${PLUGIN_ROOT}",
+      "env": {"REELWEAVE_HOME": "${PLUGIN_DATA}"}
+    }
+  }
+}

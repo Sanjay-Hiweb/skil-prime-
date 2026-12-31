@@ -1,0 +1,12 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "reelweave-mcp",
+  "displayName": "ReelWeave",
+  "version": "0.1.0",
+  "description": "Direct a local video from a script with Blood, Blender and FFmpeg.",
+  "suggestedPrompts": [
+    "Make a ten-second vertical citrus drink ad with three shots and an editable Blender project.",
+    "Turn my script into an animated explainer with timed subtitles."
+  ],
+  "logo": "branding/logo.svg"
+}
