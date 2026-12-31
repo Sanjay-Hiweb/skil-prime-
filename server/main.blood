@@ -4,9 +4,9 @@ priv fn video_schema() -> mcp.Schema fails { mcp.Error } {
     mcp.Schema.parse(r#"{
       "type":"object","additionalProperties":false,
       "properties":{
-        "script":{"type":"string","description":"Plain text voiceover or one shot per line."},
-        "brand":{"type":"string","description":"Short product label, up to 12 characters."},
-        "accent":{"type":"string","description":"Hex accent e.g. #ff6a00"},
+        "script":{"type":"string","minLength":1,"maxLength":5000,"description":"Plain text voiceover or one shot per line."},
+        "brand":{"type":"string","minLength":1,"maxLength":12,"description":"Short product label, up to 12 characters."},
+        "accent":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$","description":"Hex accent e.g. #ff6a00"},
         "format":{"enum":["vertical","wide","square"]},
         "quality":{"enum":["draft","preview","full"]},
         "fps":{"enum":[24,25,30]},
@@ -19,11 +19,11 @@ priv fn video_schema() -> mcp.Schema fails { mcp.Error } {
           "type":"object","additionalProperties":false,"required":["kind","text"],
           "properties":{
             "kind":{"enum":["hero","macro","orbit","bottle","type","chart","space","image","clip","manim","three","comfy"]},
-            "text":{"type":"string"},"seconds":{"type":"number"},
-            "asset":{"type":"string"},"values":{"type":"array","items":{"type":"number"}}
+            "text":{"type":"string","minLength":1,"maxLength":240},"seconds":{"type":"number","minimum":0.5,"maximum":120},
+            "asset":{"type":"string"},"values":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"number"}}
           }
         }}
-      },"anyOf":[{"required":["script"]},{"required":["shots"]}]
+      },"oneOf":[{"required":["script"]},{"required":["shots"]}]
     }"#)?
 }
 
@@ -33,6 +33,25 @@ priv fn job_schema() -> mcp.Schema fails { mcp.Error } {
 
 priv fn valid_size(raw: str) -> bool {
     raw.len() <= 12000
+}
+
+priv fn json_result(raw: str) -> mcp.Tool.Result {
+    let val = mcp.JsonValue.parse(raw) catch {
+        mcp.Error { .. } => return mcp.Tool.Result.error("Worker returned malformed JSON.")
+    }
+    mcp.Tool.Result {
+        content: [.Text(raw.clone())],
+        structured: .Some(move val),
+    }
+}
+
+priv fn annotations(read_only: bool, idempotent: bool) -> mcp.Tool.Annotations {
+    mcp.Tool.Annotations {
+        read_only_hint: .Some(read_only),
+        destructive_hint: .Some(false),
+        idempotent_hint: .Some(idempotent),
+        open_world_hint: .Some(false),
+    }
 }
 
 priv fn dispatch(name: str, raw: str) -> mcp.Tool.Result needs { std.sys.Process, std.sys.Env } {
@@ -50,7 +69,7 @@ priv fn dispatch(name: str, raw: str) -> mcp.Tool.Result needs { std.sys.Process
     std.sys.timeout(mut cmd, 30000000000)
     try {
         let output = std.sys.Process.run(cmd)?
-        mcp.Tool.Result.text(output.stdout.trim())
+        json_result(output.stdout.trim())
     } catch {
         std.sys.Nonzero { output } => mcp.Tool.Result.error(if output.stdout.is_empty() { "Worker failed. Run python reelweave.py doctor from the project directory." } else { output.stdout.trim() })
         std.sys.IoError { .. } => mcp.Tool.Result.error("Cannot start the Python worker. Check REELWEAVE_PYTHON.")
@@ -60,11 +79,11 @@ priv fn dispatch(name: str, raw: str) -> mcp.Tool.Result needs { std.sys.Process
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Process, std.sys.Env } {
     try {
         let catalog = mcp.Catalog.new(tools: [
-            mcp.Tool.new("video_doctor", "Check local renderers and locate the assets directory.", mcp.Schema.parse(r#"{"type":"object","additionalProperties":false}"#)?),
-            mcp.Tool.new("plan_video", "Validate a script or shot list and preview its exact timeline, with no rendering.", video_schema()?),
-            mcp.Tool.new("render_video", "Start a local render and return a job ID. Unchanged shots can reuse existing renders.", video_schema()?),
-            mcp.Tool.new("video_status", "Get render progress, errors, output paths and verified frame count.", job_schema()?),
-            mcp.Tool.new("cancel_video", "Request cancellation of one unfinished render.", job_schema()?),
+            mcp.Tool.new("video_doctor", "Check local renderers and locate the assets directory.", mcp.Schema.parse(r#"{"type":"object","additionalProperties":false}"#)?).with_annotations(annotations(true, true)),
+            mcp.Tool.new("plan_video", "Validate a script or shot list and preview its exact timeline, with no rendering.", video_schema()?).with_annotations(annotations(true, true)),
+            mcp.Tool.new("render_video", "Start a local render and return a job ID. Unchanged shots can reuse existing renders.", video_schema()?).with_annotations(annotations(false, false)),
+            mcp.Tool.new("video_status", "Get render progress, errors, output paths and verified frame count.", job_schema()?).with_annotations(annotations(true, true)),
+            mcp.Tool.new("cancel_video", "Request cancellation of one unfinished render.", job_schema()?).with_annotations(annotations(false, true)),
         ])?
         let session = mcp.Session.new(mcp.Session.Config.new("reelweave", "0.1.0"), move catalog)?
         let runner = mcp.stdio.Runner.new()

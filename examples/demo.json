@@ -1,0 +1,14 @@
+{
+  "brand": "ORBIT",
+  "format": "vertical",
+  "quality": "draft",
+  "fps": 24,
+  "accent": "#ff750a",
+  "captions": false,
+  "effects": false,
+  "shots": [
+    {"kind": "type", "text": "One script. Three shots.", "seconds": 1.5},
+    {"kind": "orbit", "text": "ORBIT. Sparkling yuzu.", "seconds": 2},
+    {"kind": "type", "text": "Rendered locally. Yours to edit.", "seconds": 2}
+  ]
+}

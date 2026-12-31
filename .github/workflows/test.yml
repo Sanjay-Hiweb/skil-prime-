@@ -1,0 +1,70 @@
+name: Verification
+on:
+  push:
+    branches: [reelweave-mcp]
+  pull_request:
+    branches: [reelweave-mcp]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang ffmpeg blender fonts-dejavu-core
+          command -v clang
+          ffmpeg -version
+          blender --version
+      - name: Install and verify pinned Blood compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=blood-0.0.28-linux-x86_64.tar.gz
+          curl --fail --location --retry 3 --proto '=https' \
+            "https://github.com/anomalyco/blood/releases/download/v0.0.28/$archive" -o "$RUNNER_TEMP/$archive"
+          cd "$RUNNER_TEMP"
+          echo "6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  $archive" | sha256sum --check
+          mkdir blood
+          tar -xzf "$archive" -C blood
+          printf '%s\n' "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+      - name: Python runtime dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Type-check and test native MCP
+        working-directory: server
+        run: |
+          blood --version
+          blood check
+          blood test
+          blood --frozen build
+      - name: Run full integration checks
+        env:
+          RW_TEST_BLENDER: '1'
+        run: python -m unittest discover -s tests -v
+
+  python-portability:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Test Python planning and graphics
+        run: python -m unittest discover -s tests -p test_timeline_renderers.py -v
